@@ -10,6 +10,21 @@ import type { ActorMethod } from '@icp-sdk/core/agent';
 import type { IDL } from '@icp-sdk/core/candid';
 import type { Principal } from '@icp-sdk/core/principal';
 
+export interface AppData {
+  'vitalSigns' : Array<VitalSign>,
+  'nextVitalSignId' : bigint,
+  'statusPosts' : Array<StatusPost>,
+  'expenses' : Array<Expense>,
+  'nextPatientId' : bigint,
+  'nextExpenseId' : bigint,
+  'nextStatusPostId' : bigint,
+  'nextMedicationId' : bigint,
+  'medications' : Array<Medication>,
+  'settings' : Settings,
+  'medicalHistories' : Array<MedicalHistory>,
+  'nextMedicalHistoryId' : bigint,
+  'patients' : Array<Patient>,
+}
 export type BloodSugarUnit = { 'mg_dL' : null } |
   { 'mmol_L' : null };
 export interface Expense {
@@ -51,6 +66,20 @@ export interface Medication {
   'startDate' : bigint,
   'medicineName' : string,
 }
+export interface Patient {
+  'id' : bigint,
+  'weight' : number,
+  'height' : number,
+  'owner' : [] | [Principal],
+  'dateOfBirth' : bigint,
+  'name' : string,
+  'emergencyContact' : string,
+  'photoUrl' : ExternalBlob,
+  'bloodGroup' : string,
+  'address' : string,
+  'gender' : Gender,
+  'contactNumber' : string,
+}
 export interface PatientResponse {
   'id' : bigint,
   'age' : bigint,
@@ -74,6 +103,21 @@ export interface Settings {
   'dateFormat' : string,
   'unitsSystem' : string,
 }
+export interface StatusPost {
+  'id' : bigint,
+  'postedAt' : bigint,
+  'content' : string,
+  'patientId' : bigint,
+  'postedByUsername' : string,
+}
+export interface UserProfile {
+  'name' : string,
+  'role' : string,
+  'email' : string,
+}
+export type UserRole = { 'admin' : null } |
+  { 'user' : null } |
+  { 'guest' : null };
 export interface VitalSign {
   'id' : bigint,
   'bpSystolic' : bigint,
@@ -111,6 +155,8 @@ export interface _SERVICE {
     _CaffeineStorageRefillResult
   >,
   '_caffeineStorageUpdateGatewayPrincipals' : ActorMethod<[], undefined>,
+  '_initializeAccessControlWithSecret' : ActorMethod<[string], undefined>,
+  'assignCallerUserRole' : ActorMethod<[Principal, UserRole], undefined>,
   'createExpense' : ActorMethod<
     [bigint, bigint, ExpenseCategory, string, number, PaymentMethod],
     bigint
@@ -148,6 +194,7 @@ export interface _SERVICE {
     ],
     bigint
   >,
+  'createStatusPost' : ActorMethod<[bigint, string, string], bigint>,
   'createVitalSign' : ActorMethod<
     [bigint, bigint, bigint, bigint, number, BloodSugarUnit, [] | [string]],
     bigint
@@ -156,8 +203,13 @@ export interface _SERVICE {
   'deleteMedicalHistory' : ActorMethod<[bigint], undefined>,
   'deleteMedication' : ActorMethod<[bigint], undefined>,
   'deletePatient' : ActorMethod<[bigint], undefined>,
+  'deleteStatusPost' : ActorMethod<[bigint], undefined>,
   'deleteVitalSign' : ActorMethod<[bigint], undefined>,
-  'getAllPatients' : ActorMethod<[], Array<PatientResponse>>,
+  'exportData' : ActorMethod<[], AppData>,
+  'getAllPatientsAdmin' : ActorMethod<[], Array<PatientResponse>>,
+  'getAllUserPrincipals' : ActorMethod<[], Array<Principal>>,
+  'getCallerUserProfile' : ActorMethod<[], [] | [UserProfile]>,
+  'getCallerUserRole' : ActorMethod<[], UserRole>,
   'getExpense' : ActorMethod<[bigint], Expense>,
   'getExpensesByPatient' : ActorMethod<[bigint], Array<Expense>>,
   'getExpensesByPatientAndDateRange' : ActorMethod<
@@ -168,14 +220,20 @@ export interface _SERVICE {
   'getMedicalHistory' : ActorMethod<[bigint], MedicalHistory>,
   'getMedication' : ActorMethod<[bigint], Medication>,
   'getMedicationsByPatient' : ActorMethod<[bigint], Array<Medication>>,
+  'getMyPatients' : ActorMethod<[], Array<PatientResponse>>,
   'getPatient' : ActorMethod<[bigint], PatientResponse>,
   'getSettings' : ActorMethod<[], Settings>,
+  'getStatusPostsByPatient' : ActorMethod<[bigint], Array<StatusPost>>,
+  'getUserProfile' : ActorMethod<[Principal], [] | [UserProfile]>,
   'getVitalSign' : ActorMethod<[bigint], VitalSign>,
   'getVitalSignsByPatient' : ActorMethod<[bigint], Array<VitalSign>>,
   'getVitalSignsByPatientAndDateRange' : ActorMethod<
     [bigint, bigint, bigint],
     Array<VitalSign>
   >,
+  'importData' : ActorMethod<[AppData], undefined>,
+  'isCallerAdmin' : ActorMethod<[], boolean>,
+  'saveCallerUserProfile' : ActorMethod<[UserProfile], undefined>,
   'updateExpense' : ActorMethod<
     [bigint, bigint, bigint, ExpenseCategory, string, number, PaymentMethod],
     undefined

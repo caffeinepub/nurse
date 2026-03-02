@@ -19,6 +19,11 @@ export const _CaffeineStorageRefillResult = IDL.Record({
   'success' : IDL.Opt(IDL.Bool),
   'topped_up_amount' : IDL.Opt(IDL.Nat),
 });
+export const UserRole = IDL.Variant({
+  'admin' : IDL.Null,
+  'user' : IDL.Null,
+  'guest' : IDL.Null,
+});
 export const ExpenseCategory = IDL.Variant({
   'tests' : IDL.Null,
   'hospitalization' : IDL.Null,
@@ -41,20 +46,22 @@ export const BloodSugarUnit = IDL.Variant({
   'mg_dL' : IDL.Null,
   'mmol_L' : IDL.Null,
 });
-export const PatientResponse = IDL.Record({
+export const VitalSign = IDL.Record({
   'id' : IDL.Nat,
-  'age' : IDL.Nat,
-  'bmi' : IDL.Float64,
-  'weight' : IDL.Float64,
-  'height' : IDL.Float64,
-  'dateOfBirth' : IDL.Int,
-  'name' : IDL.Text,
-  'emergencyContact' : IDL.Text,
-  'photoUrl' : ExternalBlob,
-  'bloodGroup' : IDL.Text,
-  'address' : IDL.Text,
-  'gender' : Gender,
-  'contactNumber' : IDL.Text,
+  'bpSystolic' : IDL.Nat,
+  'patientId' : IDL.Nat,
+  'bloodSugarUnit' : BloodSugarUnit,
+  'bloodSugar' : IDL.Float64,
+  'notes' : IDL.Opt(IDL.Text),
+  'bpDiastolic' : IDL.Nat,
+  'dateTime' : IDL.Int,
+});
+export const StatusPost = IDL.Record({
+  'id' : IDL.Nat,
+  'postedAt' : IDL.Int,
+  'content' : IDL.Text,
+  'patientId' : IDL.Nat,
+  'postedByUsername' : IDL.Text,
 });
 export const Expense = IDL.Record({
   'id' : IDL.Nat,
@@ -64,15 +71,6 @@ export const Expense = IDL.Record({
   'description' : IDL.Text,
   'category' : ExpenseCategory,
   'amount' : IDL.Float64,
-});
-export const MedicalHistory = IDL.Record({
-  'id' : IDL.Nat,
-  'status' : IDL.Text,
-  'patientId' : IDL.Nat,
-  'conditionName' : IDL.Text,
-  'notes' : IDL.Text,
-  'severity' : IDL.Text,
-  'diagnosisDate' : IDL.Int,
 });
 export const Medication = IDL.Record({
   'id' : IDL.Nat,
@@ -91,15 +89,63 @@ export const Settings = IDL.Record({
   'dateFormat' : IDL.Text,
   'unitsSystem' : IDL.Text,
 });
-export const VitalSign = IDL.Record({
+export const MedicalHistory = IDL.Record({
   'id' : IDL.Nat,
-  'bpSystolic' : IDL.Nat,
+  'status' : IDL.Text,
   'patientId' : IDL.Nat,
-  'bloodSugarUnit' : BloodSugarUnit,
-  'bloodSugar' : IDL.Float64,
-  'notes' : IDL.Opt(IDL.Text),
-  'bpDiastolic' : IDL.Nat,
-  'dateTime' : IDL.Int,
+  'conditionName' : IDL.Text,
+  'notes' : IDL.Text,
+  'severity' : IDL.Text,
+  'diagnosisDate' : IDL.Int,
+});
+export const Patient = IDL.Record({
+  'id' : IDL.Nat,
+  'weight' : IDL.Float64,
+  'height' : IDL.Float64,
+  'owner' : IDL.Opt(IDL.Principal),
+  'dateOfBirth' : IDL.Int,
+  'name' : IDL.Text,
+  'emergencyContact' : IDL.Text,
+  'photoUrl' : ExternalBlob,
+  'bloodGroup' : IDL.Text,
+  'address' : IDL.Text,
+  'gender' : Gender,
+  'contactNumber' : IDL.Text,
+});
+export const AppData = IDL.Record({
+  'vitalSigns' : IDL.Vec(VitalSign),
+  'nextVitalSignId' : IDL.Nat,
+  'statusPosts' : IDL.Vec(StatusPost),
+  'expenses' : IDL.Vec(Expense),
+  'nextPatientId' : IDL.Nat,
+  'nextExpenseId' : IDL.Nat,
+  'nextStatusPostId' : IDL.Nat,
+  'nextMedicationId' : IDL.Nat,
+  'medications' : IDL.Vec(Medication),
+  'settings' : Settings,
+  'medicalHistories' : IDL.Vec(MedicalHistory),
+  'nextMedicalHistoryId' : IDL.Nat,
+  'patients' : IDL.Vec(Patient),
+});
+export const PatientResponse = IDL.Record({
+  'id' : IDL.Nat,
+  'age' : IDL.Nat,
+  'bmi' : IDL.Float64,
+  'weight' : IDL.Float64,
+  'height' : IDL.Float64,
+  'dateOfBirth' : IDL.Int,
+  'name' : IDL.Text,
+  'emergencyContact' : IDL.Text,
+  'photoUrl' : ExternalBlob,
+  'bloodGroup' : IDL.Text,
+  'address' : IDL.Text,
+  'gender' : Gender,
+  'contactNumber' : IDL.Text,
+});
+export const UserProfile = IDL.Record({
+  'name' : IDL.Text,
+  'role' : IDL.Text,
+  'email' : IDL.Text,
 });
 
 export const idlService = IDL.Service({
@@ -129,6 +175,8 @@ export const idlService = IDL.Service({
       [],
     ),
   '_caffeineStorageUpdateGatewayPrincipals' : IDL.Func([], [], []),
+  '_initializeAccessControlWithSecret' : IDL.Func([IDL.Text], [], []),
+  'assignCallerUserRole' : IDL.Func([IDL.Principal, UserRole], [], []),
   'createExpense' : IDL.Func(
       [IDL.Nat, IDL.Int, ExpenseCategory, IDL.Text, IDL.Float64, PaymentMethod],
       [IDL.Nat],
@@ -170,6 +218,7 @@ export const idlService = IDL.Service({
       [IDL.Nat],
       [],
     ),
+  'createStatusPost' : IDL.Func([IDL.Nat, IDL.Text, IDL.Text], [IDL.Nat], []),
   'createVitalSign' : IDL.Func(
       [
         IDL.Nat,
@@ -187,8 +236,13 @@ export const idlService = IDL.Service({
   'deleteMedicalHistory' : IDL.Func([IDL.Nat], [], []),
   'deleteMedication' : IDL.Func([IDL.Nat], [], []),
   'deletePatient' : IDL.Func([IDL.Nat], [], []),
+  'deleteStatusPost' : IDL.Func([IDL.Nat], [], []),
   'deleteVitalSign' : IDL.Func([IDL.Nat], [], []),
-  'getAllPatients' : IDL.Func([], [IDL.Vec(PatientResponse)], ['query']),
+  'exportData' : IDL.Func([], [AppData], []),
+  'getAllPatientsAdmin' : IDL.Func([], [IDL.Vec(PatientResponse)], ['query']),
+  'getAllUserPrincipals' : IDL.Func([], [IDL.Vec(IDL.Principal)], ['query']),
+  'getCallerUserProfile' : IDL.Func([], [IDL.Opt(UserProfile)], ['query']),
+  'getCallerUserRole' : IDL.Func([], [UserRole], ['query']),
   'getExpense' : IDL.Func([IDL.Nat], [Expense], ['query']),
   'getExpensesByPatient' : IDL.Func([IDL.Nat], [IDL.Vec(Expense)], ['query']),
   'getExpensesByPatientAndDateRange' : IDL.Func(
@@ -208,8 +262,19 @@ export const idlService = IDL.Service({
       [IDL.Vec(Medication)],
       ['query'],
     ),
+  'getMyPatients' : IDL.Func([], [IDL.Vec(PatientResponse)], ['query']),
   'getPatient' : IDL.Func([IDL.Nat], [PatientResponse], ['query']),
   'getSettings' : IDL.Func([], [Settings], ['query']),
+  'getStatusPostsByPatient' : IDL.Func(
+      [IDL.Nat],
+      [IDL.Vec(StatusPost)],
+      ['query'],
+    ),
+  'getUserProfile' : IDL.Func(
+      [IDL.Principal],
+      [IDL.Opt(UserProfile)],
+      ['query'],
+    ),
   'getVitalSign' : IDL.Func([IDL.Nat], [VitalSign], ['query']),
   'getVitalSignsByPatient' : IDL.Func(
       [IDL.Nat],
@@ -221,6 +286,9 @@ export const idlService = IDL.Service({
       [IDL.Vec(VitalSign)],
       ['query'],
     ),
+  'importData' : IDL.Func([AppData], [], []),
+  'isCallerAdmin' : IDL.Func([], [IDL.Bool], ['query']),
+  'saveCallerUserProfile' : IDL.Func([UserProfile], [], []),
   'updateExpense' : IDL.Func(
       [
         IDL.Nat,
@@ -303,6 +371,11 @@ export const idlFactory = ({ IDL }) => {
     'success' : IDL.Opt(IDL.Bool),
     'topped_up_amount' : IDL.Opt(IDL.Nat),
   });
+  const UserRole = IDL.Variant({
+    'admin' : IDL.Null,
+    'user' : IDL.Null,
+    'guest' : IDL.Null,
+  });
   const ExpenseCategory = IDL.Variant({
     'tests' : IDL.Null,
     'hospitalization' : IDL.Null,
@@ -325,20 +398,22 @@ export const idlFactory = ({ IDL }) => {
     'mg_dL' : IDL.Null,
     'mmol_L' : IDL.Null,
   });
-  const PatientResponse = IDL.Record({
+  const VitalSign = IDL.Record({
     'id' : IDL.Nat,
-    'age' : IDL.Nat,
-    'bmi' : IDL.Float64,
-    'weight' : IDL.Float64,
-    'height' : IDL.Float64,
-    'dateOfBirth' : IDL.Int,
-    'name' : IDL.Text,
-    'emergencyContact' : IDL.Text,
-    'photoUrl' : ExternalBlob,
-    'bloodGroup' : IDL.Text,
-    'address' : IDL.Text,
-    'gender' : Gender,
-    'contactNumber' : IDL.Text,
+    'bpSystolic' : IDL.Nat,
+    'patientId' : IDL.Nat,
+    'bloodSugarUnit' : BloodSugarUnit,
+    'bloodSugar' : IDL.Float64,
+    'notes' : IDL.Opt(IDL.Text),
+    'bpDiastolic' : IDL.Nat,
+    'dateTime' : IDL.Int,
+  });
+  const StatusPost = IDL.Record({
+    'id' : IDL.Nat,
+    'postedAt' : IDL.Int,
+    'content' : IDL.Text,
+    'patientId' : IDL.Nat,
+    'postedByUsername' : IDL.Text,
   });
   const Expense = IDL.Record({
     'id' : IDL.Nat,
@@ -348,15 +423,6 @@ export const idlFactory = ({ IDL }) => {
     'description' : IDL.Text,
     'category' : ExpenseCategory,
     'amount' : IDL.Float64,
-  });
-  const MedicalHistory = IDL.Record({
-    'id' : IDL.Nat,
-    'status' : IDL.Text,
-    'patientId' : IDL.Nat,
-    'conditionName' : IDL.Text,
-    'notes' : IDL.Text,
-    'severity' : IDL.Text,
-    'diagnosisDate' : IDL.Int,
   });
   const Medication = IDL.Record({
     'id' : IDL.Nat,
@@ -375,15 +441,63 @@ export const idlFactory = ({ IDL }) => {
     'dateFormat' : IDL.Text,
     'unitsSystem' : IDL.Text,
   });
-  const VitalSign = IDL.Record({
+  const MedicalHistory = IDL.Record({
     'id' : IDL.Nat,
-    'bpSystolic' : IDL.Nat,
+    'status' : IDL.Text,
     'patientId' : IDL.Nat,
-    'bloodSugarUnit' : BloodSugarUnit,
-    'bloodSugar' : IDL.Float64,
-    'notes' : IDL.Opt(IDL.Text),
-    'bpDiastolic' : IDL.Nat,
-    'dateTime' : IDL.Int,
+    'conditionName' : IDL.Text,
+    'notes' : IDL.Text,
+    'severity' : IDL.Text,
+    'diagnosisDate' : IDL.Int,
+  });
+  const Patient = IDL.Record({
+    'id' : IDL.Nat,
+    'weight' : IDL.Float64,
+    'height' : IDL.Float64,
+    'owner' : IDL.Opt(IDL.Principal),
+    'dateOfBirth' : IDL.Int,
+    'name' : IDL.Text,
+    'emergencyContact' : IDL.Text,
+    'photoUrl' : ExternalBlob,
+    'bloodGroup' : IDL.Text,
+    'address' : IDL.Text,
+    'gender' : Gender,
+    'contactNumber' : IDL.Text,
+  });
+  const AppData = IDL.Record({
+    'vitalSigns' : IDL.Vec(VitalSign),
+    'nextVitalSignId' : IDL.Nat,
+    'statusPosts' : IDL.Vec(StatusPost),
+    'expenses' : IDL.Vec(Expense),
+    'nextPatientId' : IDL.Nat,
+    'nextExpenseId' : IDL.Nat,
+    'nextStatusPostId' : IDL.Nat,
+    'nextMedicationId' : IDL.Nat,
+    'medications' : IDL.Vec(Medication),
+    'settings' : Settings,
+    'medicalHistories' : IDL.Vec(MedicalHistory),
+    'nextMedicalHistoryId' : IDL.Nat,
+    'patients' : IDL.Vec(Patient),
+  });
+  const PatientResponse = IDL.Record({
+    'id' : IDL.Nat,
+    'age' : IDL.Nat,
+    'bmi' : IDL.Float64,
+    'weight' : IDL.Float64,
+    'height' : IDL.Float64,
+    'dateOfBirth' : IDL.Int,
+    'name' : IDL.Text,
+    'emergencyContact' : IDL.Text,
+    'photoUrl' : ExternalBlob,
+    'bloodGroup' : IDL.Text,
+    'address' : IDL.Text,
+    'gender' : Gender,
+    'contactNumber' : IDL.Text,
+  });
+  const UserProfile = IDL.Record({
+    'name' : IDL.Text,
+    'role' : IDL.Text,
+    'email' : IDL.Text,
   });
   
   return IDL.Service({
@@ -413,6 +527,8 @@ export const idlFactory = ({ IDL }) => {
         [],
       ),
     '_caffeineStorageUpdateGatewayPrincipals' : IDL.Func([], [], []),
+    '_initializeAccessControlWithSecret' : IDL.Func([IDL.Text], [], []),
+    'assignCallerUserRole' : IDL.Func([IDL.Principal, UserRole], [], []),
     'createExpense' : IDL.Func(
         [
           IDL.Nat,
@@ -461,6 +577,7 @@ export const idlFactory = ({ IDL }) => {
         [IDL.Nat],
         [],
       ),
+    'createStatusPost' : IDL.Func([IDL.Nat, IDL.Text, IDL.Text], [IDL.Nat], []),
     'createVitalSign' : IDL.Func(
         [
           IDL.Nat,
@@ -478,8 +595,13 @@ export const idlFactory = ({ IDL }) => {
     'deleteMedicalHistory' : IDL.Func([IDL.Nat], [], []),
     'deleteMedication' : IDL.Func([IDL.Nat], [], []),
     'deletePatient' : IDL.Func([IDL.Nat], [], []),
+    'deleteStatusPost' : IDL.Func([IDL.Nat], [], []),
     'deleteVitalSign' : IDL.Func([IDL.Nat], [], []),
-    'getAllPatients' : IDL.Func([], [IDL.Vec(PatientResponse)], ['query']),
+    'exportData' : IDL.Func([], [AppData], []),
+    'getAllPatientsAdmin' : IDL.Func([], [IDL.Vec(PatientResponse)], ['query']),
+    'getAllUserPrincipals' : IDL.Func([], [IDL.Vec(IDL.Principal)], ['query']),
+    'getCallerUserProfile' : IDL.Func([], [IDL.Opt(UserProfile)], ['query']),
+    'getCallerUserRole' : IDL.Func([], [UserRole], ['query']),
     'getExpense' : IDL.Func([IDL.Nat], [Expense], ['query']),
     'getExpensesByPatient' : IDL.Func([IDL.Nat], [IDL.Vec(Expense)], ['query']),
     'getExpensesByPatientAndDateRange' : IDL.Func(
@@ -499,8 +621,19 @@ export const idlFactory = ({ IDL }) => {
         [IDL.Vec(Medication)],
         ['query'],
       ),
+    'getMyPatients' : IDL.Func([], [IDL.Vec(PatientResponse)], ['query']),
     'getPatient' : IDL.Func([IDL.Nat], [PatientResponse], ['query']),
     'getSettings' : IDL.Func([], [Settings], ['query']),
+    'getStatusPostsByPatient' : IDL.Func(
+        [IDL.Nat],
+        [IDL.Vec(StatusPost)],
+        ['query'],
+      ),
+    'getUserProfile' : IDL.Func(
+        [IDL.Principal],
+        [IDL.Opt(UserProfile)],
+        ['query'],
+      ),
     'getVitalSign' : IDL.Func([IDL.Nat], [VitalSign], ['query']),
     'getVitalSignsByPatient' : IDL.Func(
         [IDL.Nat],
@@ -512,6 +645,9 @@ export const idlFactory = ({ IDL }) => {
         [IDL.Vec(VitalSign)],
         ['query'],
       ),
+    'importData' : IDL.Func([AppData], [], []),
+    'isCallerAdmin' : IDL.Func([], [IDL.Bool], ['query']),
+    'saveCallerUserProfile' : IDL.Func([UserProfile], [], []),
     'updateExpense' : IDL.Func(
         [
           IDL.Nat,

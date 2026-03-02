@@ -5,8 +5,66 @@ import type {
   ExternalBlob,
   Gender,
   PaymentMethod,
+  UserProfile,
 } from "../backend";
 import { useActor } from "./useActor";
+
+// ─── Auth / User Role ──────────────────────────────────────
+
+export function useGetCallerUserRole() {
+  const { actor, isFetching } = useActor();
+  return useQuery({
+    queryKey: ["callerUserRole"],
+    queryFn: async () => {
+      if (!actor) return null;
+      return actor.getCallerUserRole();
+    },
+    enabled: !!actor && !isFetching,
+    staleTime: 30_000,
+  });
+}
+
+export function useIsCallerAdmin() {
+  const { actor, isFetching } = useActor();
+  return useQuery({
+    queryKey: ["isCallerAdmin"],
+    queryFn: async () => {
+      if (!actor) return false;
+      return actor.isCallerAdmin();
+    },
+    enabled: !!actor && !isFetching,
+    staleTime: 30_000,
+  });
+}
+
+export function useGetCallerUserProfile() {
+  const { actor, isFetching } = useActor();
+  return useQuery({
+    queryKey: ["callerUserProfile"],
+    queryFn: async () => {
+      if (!actor) return null;
+      return actor.getCallerUserProfile();
+    },
+    enabled: !!actor && !isFetching,
+    staleTime: 60_000,
+  });
+}
+
+export function useSaveCallerUserProfile() {
+  const { actor } = useActor();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (profile: UserProfile) => {
+      if (!actor) throw new Error("Actor not ready");
+      return actor.saveCallerUserProfile(profile);
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["callerUserProfile"] });
+      qc.invalidateQueries({ queryKey: ["callerUserRole"] });
+      qc.invalidateQueries({ queryKey: ["isCallerAdmin"] });
+    },
+  });
+}
 
 // ─── Patients ──────────────────────────────────────────────
 
@@ -16,7 +74,32 @@ export function useGetAllPatients() {
     queryKey: ["patients"],
     queryFn: async () => {
       if (!actor) return [];
-      return actor.getAllPatients();
+      // Falls back to my patients for non-admin callers
+      return actor.getMyPatients();
+    },
+    enabled: !!actor && !isFetching,
+  });
+}
+
+export function useGetMyPatients() {
+  const { actor, isFetching } = useActor();
+  return useQuery({
+    queryKey: ["myPatients"],
+    queryFn: async () => {
+      if (!actor) return [];
+      return actor.getMyPatients();
+    },
+    enabled: !!actor && !isFetching,
+  });
+}
+
+export function useGetAllPatientsAdmin() {
+  const { actor, isFetching } = useActor();
+  return useQuery({
+    queryKey: ["allPatientsAdmin"],
+    queryFn: async () => {
+      if (!actor) return [];
+      return actor.getAllPatientsAdmin();
     },
     enabled: !!actor && !isFetching,
   });
@@ -502,6 +585,60 @@ export function useDeleteExpense() {
     onSuccess: (_data, vars) => {
       qc.invalidateQueries({
         queryKey: ["expenses", vars.patientId.toString()],
+      });
+    },
+  });
+}
+
+// ─── Status Posts ──────────────────────────────────────────
+
+export function useGetStatusPosts(patientId: bigint | null) {
+  const { actor, isFetching } = useActor();
+  return useQuery({
+    queryKey: ["statusPosts", patientId?.toString()],
+    queryFn: async () => {
+      if (!actor || patientId === null) return [];
+      return actor.getStatusPostsByPatient(patientId);
+    },
+    enabled: !!actor && !isFetching && patientId !== null,
+  });
+}
+
+export function useCreateStatusPost() {
+  const { actor } = useActor();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (data: {
+      patientId: bigint;
+      content: string;
+      postedByUsername: string;
+    }) => {
+      if (!actor) throw new Error("Actor not ready");
+      return actor.createStatusPost(
+        data.patientId,
+        data.content,
+        data.postedByUsername,
+      );
+    },
+    onSuccess: (_data, vars) => {
+      qc.invalidateQueries({
+        queryKey: ["statusPosts", vars.patientId.toString()],
+      });
+    },
+  });
+}
+
+export function useDeleteStatusPost() {
+  const { actor } = useActor();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (data: { id: bigint; patientId: bigint }) => {
+      if (!actor) throw new Error("Actor not ready");
+      return actor.deleteStatusPost(data.id);
+    },
+    onSuccess: (_data, vars) => {
+      qc.invalidateQueries({
+        queryKey: ["statusPosts", vars.patientId.toString()],
       });
     },
   });

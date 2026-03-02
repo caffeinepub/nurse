@@ -8,6 +8,7 @@ import {
   ArrowLeft,
   ClipboardList,
   MapPin,
+  MessageSquare,
   Pencil,
   Phone,
   Pill,
@@ -28,14 +29,22 @@ import { ExpensesTab } from "./ExpensesTab";
 import { MedicalHistoryTab } from "./MedicalHistoryTab";
 import { MedicationsTab } from "./MedicationsTab";
 import { PatientForm } from "./PatientForm";
+import { PatientWall } from "./PatientWall";
 import { VitalSignsTab } from "./VitalSignsTab";
 
 interface PatientProfileProps {
   patientId: bigint;
   onBack: () => void;
+  isAdmin?: boolean;
+  currentUsername?: string;
 }
 
-export function PatientProfile({ patientId, onBack }: PatientProfileProps) {
+export function PatientProfile({
+  patientId,
+  onBack,
+  isAdmin = false,
+  currentUsername = "",
+}: PatientProfileProps) {
   const [showEdit, setShowEdit] = useState(false);
   const { data: patient, isLoading } = useGetPatient(patientId);
   const deletePatient = useDeletePatient();
@@ -270,34 +279,46 @@ export function PatientProfile({ patientId, onBack }: PatientProfileProps) {
       {/* Tabs */}
       <div className="flex-1 overflow-hidden">
         <Tabs defaultValue="vitals" className="h-full flex flex-col">
-          <TabsList className="grid w-full grid-cols-4 h-auto rounded-none border-b border-border bg-card px-2 pt-1 shrink-0">
+          <TabsList className="grid w-full grid-cols-5 h-auto rounded-none border-b border-border bg-card px-1 pt-1 shrink-0">
             <TabsTrigger
               value="vitals"
-              className="flex items-center gap-1.5 text-xs py-2.5 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-primary"
+              className="flex items-center gap-1 text-[11px] py-2.5 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-primary"
+              data-ocid="profile.vitals.tab"
             >
-              <Activity className="w-3.5 h-3.5" />
+              <Activity className="w-3 h-3" />
               Vitals
             </TabsTrigger>
             <TabsTrigger
               value="medications"
-              className="flex items-center gap-1.5 text-xs py-2.5 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-primary"
+              className="flex items-center gap-1 text-[11px] py-2.5 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-primary"
+              data-ocid="profile.medications.tab"
             >
-              <Pill className="w-3.5 h-3.5" />
+              <Pill className="w-3 h-3" />
               Meds
             </TabsTrigger>
             <TabsTrigger
               value="history"
-              className="flex items-center gap-1.5 text-xs py-2.5 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-primary"
+              className="flex items-center gap-1 text-[11px] py-2.5 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-primary"
+              data-ocid="profile.history.tab"
             >
-              <ClipboardList className="w-3.5 h-3.5" />
+              <ClipboardList className="w-3 h-3" />
               History
             </TabsTrigger>
             <TabsTrigger
               value="expenses"
-              className="flex items-center gap-1.5 text-xs py-2.5 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-primary"
+              className="flex items-center gap-1 text-[11px] py-2.5 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-primary"
+              data-ocid="profile.expenses.tab"
             >
-              <Receipt className="w-3.5 h-3.5" />
+              <Receipt className="w-3 h-3" />
               Expenses
+            </TabsTrigger>
+            <TabsTrigger
+              value="wall"
+              className="flex items-center gap-1 text-[11px] py-2.5 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-primary"
+              data-ocid="profile.wall.tab"
+            >
+              <MessageSquare className="w-3 h-3" />
+              Wall
             </TabsTrigger>
           </TabsList>
 
@@ -313,6 +334,13 @@ export function PatientProfile({ patientId, onBack }: PatientProfileProps) {
             </TabsContent>
             <TabsContent value="expenses" className="mt-0 p-4">
               <ExpensesTab patientId={patientId} />
+            </TabsContent>
+            <TabsContent value="wall" className="mt-0 p-4">
+              <PatientWall
+                patientId={patientId}
+                isAdmin={isAdmin}
+                currentUsername={currentUsername}
+              />
             </TabsContent>
           </div>
         </Tabs>

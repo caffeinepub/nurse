@@ -89,20 +89,14 @@ export class ExternalBlob {
         return this;
     }
 }
-export interface PatientResponse {
-    id: bigint;
-    age: bigint;
-    bmi: number;
-    weight: number;
-    height: number;
-    dateOfBirth: bigint;
+export interface UserProfile {
     name: string;
-    emergencyContact: string;
-    photoUrl: ExternalBlob;
-    bloodGroup: string;
-    address: string;
-    gender: Gender;
-    contactNumber: string;
+    role: string;
+    email: string;
+}
+export interface _CaffeineStorageRefillResult {
+    success?: boolean;
+    topped_up_amount?: bigint;
 }
 export interface _CaffeineStorageRefillInformation {
     proposed_top_up_amount?: bigint;
@@ -128,6 +122,42 @@ export interface Expense {
     description: string;
     category: ExpenseCategory;
     amount: number;
+}
+export interface AppData {
+    vitalSigns: Array<VitalSign>;
+    nextVitalSignId: bigint;
+    statusPosts: Array<StatusPost>;
+    expenses: Array<Expense>;
+    nextPatientId: bigint;
+    nextExpenseId: bigint;
+    nextStatusPostId: bigint;
+    nextMedicationId: bigint;
+    medications: Array<Medication>;
+    settings: Settings;
+    medicalHistories: Array<MedicalHistory>;
+    nextMedicalHistoryId: bigint;
+    patients: Array<Patient>;
+}
+export interface Patient {
+    id: bigint;
+    weight: number;
+    height: number;
+    owner?: Principal;
+    dateOfBirth: bigint;
+    name: string;
+    emergencyContact: string;
+    photoUrl: ExternalBlob;
+    bloodGroup: string;
+    address: string;
+    gender: Gender;
+    contactNumber: string;
+}
+export interface StatusPost {
+    id: bigint;
+    postedAt: bigint;
+    content: string;
+    patientId: bigint;
+    postedByUsername: string;
 }
 export interface Settings {
     currencySymbol: string;
@@ -156,9 +186,20 @@ export interface Medication {
     startDate: bigint;
     medicineName: string;
 }
-export interface _CaffeineStorageRefillResult {
-    success?: boolean;
-    topped_up_amount?: bigint;
+export interface PatientResponse {
+    id: bigint;
+    age: bigint;
+    bmi: number;
+    weight: number;
+    height: number;
+    dateOfBirth: bigint;
+    name: string;
+    emergencyContact: string;
+    photoUrl: ExternalBlob;
+    bloodGroup: string;
+    address: string;
+    gender: Gender;
+    contactNumber: string;
 }
 export enum BloodSugarUnit {
     mg_dL = "mg_dL",
@@ -181,6 +222,11 @@ export enum PaymentMethod {
     cash = "cash",
     insurance = "insurance"
 }
+export enum UserRole {
+    admin = "admin",
+    user = "user",
+    guest = "guest"
+}
 export interface backendInterface {
     _caffeineStorageBlobIsLive(hash: Uint8Array): Promise<boolean>;
     _caffeineStorageBlobsToDelete(): Promise<Array<Uint8Array>>;
@@ -188,17 +234,25 @@ export interface backendInterface {
     _caffeineStorageCreateCertificate(blobHash: string): Promise<_CaffeineStorageCreateCertificateResult>;
     _caffeineStorageRefillCashier(refillInformation: _CaffeineStorageRefillInformation | null): Promise<_CaffeineStorageRefillResult>;
     _caffeineStorageUpdateGatewayPrincipals(): Promise<void>;
+    _initializeAccessControlWithSecret(userSecret: string): Promise<void>;
+    assignCallerUserRole(user: Principal, role: UserRole): Promise<void>;
     createExpense(patientId: bigint, date: bigint, category: ExpenseCategory, description: string, amount: number, paymentMethod: PaymentMethod): Promise<bigint>;
     createMedicalHistory(patientId: bigint, conditionName: string, diagnosisDate: bigint, status: string, severity: string, notes: string): Promise<bigint>;
     createMedication(patientId: bigint, medicineName: string, dosage: string, frequency: string, timing: Array<string>, startDate: bigint, endDate: bigint | null, daysOfWeek: Array<string>, notes: string): Promise<bigint>;
     createPatient(name: string, dateOfBirth: bigint, gender: Gender, height: number, weight: number, bloodGroup: string, contactNumber: string, address: string, emergencyContact: string, photoUrl: ExternalBlob): Promise<bigint>;
+    createStatusPost(patientId: bigint, content: string, postedByUsername: string): Promise<bigint>;
     createVitalSign(patientId: bigint, dateTime: bigint, bpSystolic: bigint, bpDiastolic: bigint, bloodSugar: number, bloodSugarUnit: BloodSugarUnit, notes: string | null): Promise<bigint>;
     deleteExpense(id: bigint): Promise<void>;
     deleteMedicalHistory(id: bigint): Promise<void>;
     deleteMedication(id: bigint): Promise<void>;
     deletePatient(id: bigint): Promise<void>;
+    deleteStatusPost(id: bigint): Promise<void>;
     deleteVitalSign(id: bigint): Promise<void>;
-    getAllPatients(): Promise<Array<PatientResponse>>;
+    exportData(): Promise<AppData>;
+    getAllPatientsAdmin(): Promise<Array<PatientResponse>>;
+    getAllUserPrincipals(): Promise<Array<Principal>>;
+    getCallerUserProfile(): Promise<UserProfile | null>;
+    getCallerUserRole(): Promise<UserRole>;
     getExpense(id: bigint): Promise<Expense>;
     getExpensesByPatient(patientId: bigint): Promise<Array<Expense>>;
     getExpensesByPatientAndDateRange(patientId: bigint, startDate: bigint, endDate: bigint): Promise<Array<Expense>>;
@@ -206,11 +260,17 @@ export interface backendInterface {
     getMedicalHistory(id: bigint): Promise<MedicalHistory>;
     getMedication(id: bigint): Promise<Medication>;
     getMedicationsByPatient(patientId: bigint): Promise<Array<Medication>>;
+    getMyPatients(): Promise<Array<PatientResponse>>;
     getPatient(id: bigint): Promise<PatientResponse>;
     getSettings(): Promise<Settings>;
+    getStatusPostsByPatient(patientId: bigint): Promise<Array<StatusPost>>;
+    getUserProfile(user: Principal): Promise<UserProfile | null>;
     getVitalSign(id: bigint): Promise<VitalSign>;
     getVitalSignsByPatient(patientId: bigint): Promise<Array<VitalSign>>;
     getVitalSignsByPatientAndDateRange(patientId: bigint, startDate: bigint, endDate: bigint): Promise<Array<VitalSign>>;
+    importData(data: AppData): Promise<void>;
+    isCallerAdmin(): Promise<boolean>;
+    saveCallerUserProfile(profile: UserProfile): Promise<void>;
     updateExpense(id: bigint, patientId: bigint, date: bigint, category: ExpenseCategory, description: string, amount: number, paymentMethod: PaymentMethod): Promise<void>;
     updateMedicalHistory(id: bigint, patientId: bigint, conditionName: string, diagnosisDate: bigint, status: string, severity: string, notes: string): Promise<void>;
     updateMedication(id: bigint, patientId: bigint, medicineName: string, dosage: string, frequency: string, timing: Array<string>, startDate: bigint, endDate: bigint | null, daysOfWeek: Array<string>, notes: string): Promise<void>;
@@ -218,7 +278,7 @@ export interface backendInterface {
     updateSettings(unitsSystem: string, dateFormat: string, currencySymbol: string): Promise<void>;
     updateVitalSign(id: bigint, patientId: bigint, dateTime: bigint, bpSystolic: bigint, bpDiastolic: bigint, bloodSugar: number, bloodSugarUnit: BloodSugarUnit, notes: string | null): Promise<void>;
 }
-import type { BloodSugarUnit as _BloodSugarUnit, Expense as _Expense, ExpenseCategory as _ExpenseCategory, ExternalBlob as _ExternalBlob, Gender as _Gender, Medication as _Medication, PatientResponse as _PatientResponse, PaymentMethod as _PaymentMethod, VitalSign as _VitalSign, _CaffeineStorageRefillInformation as __CaffeineStorageRefillInformation, _CaffeineStorageRefillResult as __CaffeineStorageRefillResult } from "./declarations/backend.did.d.ts";
+import type { AppData as _AppData, BloodSugarUnit as _BloodSugarUnit, Expense as _Expense, ExpenseCategory as _ExpenseCategory, ExternalBlob as _ExternalBlob, Gender as _Gender, MedicalHistory as _MedicalHistory, Medication as _Medication, Patient as _Patient, PatientResponse as _PatientResponse, PaymentMethod as _PaymentMethod, Settings as _Settings, StatusPost as _StatusPost, UserProfile as _UserProfile, UserRole as _UserRole, VitalSign as _VitalSign, _CaffeineStorageRefillInformation as __CaffeineStorageRefillInformation, _CaffeineStorageRefillResult as __CaffeineStorageRefillResult } from "./declarations/backend.did.d.ts";
 export class Backend implements backendInterface {
     constructor(private actor: ActorSubclass<_SERVICE>, private _uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, private _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, private processError?: (error: unknown) => never){}
     async _caffeineStorageBlobIsLive(arg0: Uint8Array): Promise<boolean> {
@@ -305,17 +365,45 @@ export class Backend implements backendInterface {
             return result;
         }
     }
-    async createExpense(arg0: bigint, arg1: bigint, arg2: ExpenseCategory, arg3: string, arg4: number, arg5: PaymentMethod): Promise<bigint> {
+    async _initializeAccessControlWithSecret(arg0: string): Promise<void> {
         if (this.processError) {
             try {
-                const result = await this.actor.createExpense(arg0, arg1, to_candid_ExpenseCategory_n8(this._uploadFile, this._downloadFile, arg2), arg3, arg4, to_candid_PaymentMethod_n10(this._uploadFile, this._downloadFile, arg5));
+                const result = await this.actor._initializeAccessControlWithSecret(arg0);
                 return result;
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
-            const result = await this.actor.createExpense(arg0, arg1, to_candid_ExpenseCategory_n8(this._uploadFile, this._downloadFile, arg2), arg3, arg4, to_candid_PaymentMethod_n10(this._uploadFile, this._downloadFile, arg5));
+            const result = await this.actor._initializeAccessControlWithSecret(arg0);
+            return result;
+        }
+    }
+    async assignCallerUserRole(arg0: Principal, arg1: UserRole): Promise<void> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.assignCallerUserRole(arg0, to_candid_UserRole_n8(this._uploadFile, this._downloadFile, arg1));
+                return result;
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.assignCallerUserRole(arg0, to_candid_UserRole_n8(this._uploadFile, this._downloadFile, arg1));
+            return result;
+        }
+    }
+    async createExpense(arg0: bigint, arg1: bigint, arg2: ExpenseCategory, arg3: string, arg4: number, arg5: PaymentMethod): Promise<bigint> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.createExpense(arg0, arg1, to_candid_ExpenseCategory_n10(this._uploadFile, this._downloadFile, arg2), arg3, arg4, to_candid_PaymentMethod_n12(this._uploadFile, this._downloadFile, arg5));
+                return result;
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.createExpense(arg0, arg1, to_candid_ExpenseCategory_n10(this._uploadFile, this._downloadFile, arg2), arg3, arg4, to_candid_PaymentMethod_n12(this._uploadFile, this._downloadFile, arg5));
             return result;
         }
     }
@@ -336,42 +424,56 @@ export class Backend implements backendInterface {
     async createMedication(arg0: bigint, arg1: string, arg2: string, arg3: string, arg4: Array<string>, arg5: bigint, arg6: bigint | null, arg7: Array<string>, arg8: string): Promise<bigint> {
         if (this.processError) {
             try {
-                const result = await this.actor.createMedication(arg0, arg1, arg2, arg3, arg4, arg5, to_candid_opt_n12(this._uploadFile, this._downloadFile, arg6), arg7, arg8);
+                const result = await this.actor.createMedication(arg0, arg1, arg2, arg3, arg4, arg5, to_candid_opt_n14(this._uploadFile, this._downloadFile, arg6), arg7, arg8);
                 return result;
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
-            const result = await this.actor.createMedication(arg0, arg1, arg2, arg3, arg4, arg5, to_candid_opt_n12(this._uploadFile, this._downloadFile, arg6), arg7, arg8);
+            const result = await this.actor.createMedication(arg0, arg1, arg2, arg3, arg4, arg5, to_candid_opt_n14(this._uploadFile, this._downloadFile, arg6), arg7, arg8);
             return result;
         }
     }
     async createPatient(arg0: string, arg1: bigint, arg2: Gender, arg3: number, arg4: number, arg5: string, arg6: string, arg7: string, arg8: string, arg9: ExternalBlob): Promise<bigint> {
         if (this.processError) {
             try {
-                const result = await this.actor.createPatient(arg0, arg1, to_candid_Gender_n13(this._uploadFile, this._downloadFile, arg2), arg3, arg4, arg5, arg6, arg7, arg8, await to_candid_ExternalBlob_n15(this._uploadFile, this._downloadFile, arg9));
+                const result = await this.actor.createPatient(arg0, arg1, to_candid_Gender_n15(this._uploadFile, this._downloadFile, arg2), arg3, arg4, arg5, arg6, arg7, arg8, await to_candid_ExternalBlob_n17(this._uploadFile, this._downloadFile, arg9));
                 return result;
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
-            const result = await this.actor.createPatient(arg0, arg1, to_candid_Gender_n13(this._uploadFile, this._downloadFile, arg2), arg3, arg4, arg5, arg6, arg7, arg8, await to_candid_ExternalBlob_n15(this._uploadFile, this._downloadFile, arg9));
+            const result = await this.actor.createPatient(arg0, arg1, to_candid_Gender_n15(this._uploadFile, this._downloadFile, arg2), arg3, arg4, arg5, arg6, arg7, arg8, await to_candid_ExternalBlob_n17(this._uploadFile, this._downloadFile, arg9));
+            return result;
+        }
+    }
+    async createStatusPost(arg0: bigint, arg1: string, arg2: string): Promise<bigint> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.createStatusPost(arg0, arg1, arg2);
+                return result;
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.createStatusPost(arg0, arg1, arg2);
             return result;
         }
     }
     async createVitalSign(arg0: bigint, arg1: bigint, arg2: bigint, arg3: bigint, arg4: number, arg5: BloodSugarUnit, arg6: string | null): Promise<bigint> {
         if (this.processError) {
             try {
-                const result = await this.actor.createVitalSign(arg0, arg1, arg2, arg3, arg4, to_candid_BloodSugarUnit_n16(this._uploadFile, this._downloadFile, arg5), to_candid_opt_n18(this._uploadFile, this._downloadFile, arg6));
+                const result = await this.actor.createVitalSign(arg0, arg1, arg2, arg3, arg4, to_candid_BloodSugarUnit_n18(this._uploadFile, this._downloadFile, arg5), to_candid_opt_n20(this._uploadFile, this._downloadFile, arg6));
                 return result;
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
-            const result = await this.actor.createVitalSign(arg0, arg1, arg2, arg3, arg4, to_candid_BloodSugarUnit_n16(this._uploadFile, this._downloadFile, arg5), to_candid_opt_n18(this._uploadFile, this._downloadFile, arg6));
+            const result = await this.actor.createVitalSign(arg0, arg1, arg2, arg3, arg4, to_candid_BloodSugarUnit_n18(this._uploadFile, this._downloadFile, arg5), to_candid_opt_n20(this._uploadFile, this._downloadFile, arg6));
             return result;
         }
     }
@@ -431,6 +533,20 @@ export class Backend implements backendInterface {
             return result;
         }
     }
+    async deleteStatusPost(arg0: bigint): Promise<void> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.deleteStatusPost(arg0);
+                return result;
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.deleteStatusPost(arg0);
+            return result;
+        }
+    }
     async deleteVitalSign(arg0: bigint): Promise<void> {
         if (this.processError) {
             try {
@@ -445,60 +561,116 @@ export class Backend implements backendInterface {
             return result;
         }
     }
-    async getAllPatients(): Promise<Array<PatientResponse>> {
+    async exportData(): Promise<AppData> {
         if (this.processError) {
             try {
-                const result = await this.actor.getAllPatients();
-                return from_candid_vec_n19(this._uploadFile, this._downloadFile, result);
+                const result = await this.actor.exportData();
+                return from_candid_AppData_n21(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
-            const result = await this.actor.getAllPatients();
-            return from_candid_vec_n19(this._uploadFile, this._downloadFile, result);
+            const result = await this.actor.exportData();
+            return from_candid_AppData_n21(this._uploadFile, this._downloadFile, result);
+        }
+    }
+    async getAllPatientsAdmin(): Promise<Array<PatientResponse>> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.getAllPatientsAdmin();
+                return from_candid_vec_n47(this._uploadFile, this._downloadFile, result);
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.getAllPatientsAdmin();
+            return from_candid_vec_n47(this._uploadFile, this._downloadFile, result);
+        }
+    }
+    async getAllUserPrincipals(): Promise<Array<Principal>> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.getAllUserPrincipals();
+                return result;
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.getAllUserPrincipals();
+            return result;
+        }
+    }
+    async getCallerUserProfile(): Promise<UserProfile | null> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.getCallerUserProfile();
+                return from_candid_opt_n50(this._uploadFile, this._downloadFile, result);
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.getCallerUserProfile();
+            return from_candid_opt_n50(this._uploadFile, this._downloadFile, result);
+        }
+    }
+    async getCallerUserRole(): Promise<UserRole> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.getCallerUserRole();
+                return from_candid_UserRole_n51(this._uploadFile, this._downloadFile, result);
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.getCallerUserRole();
+            return from_candid_UserRole_n51(this._uploadFile, this._downloadFile, result);
         }
     }
     async getExpense(arg0: bigint): Promise<Expense> {
         if (this.processError) {
             try {
                 const result = await this.actor.getExpense(arg0);
-                return from_candid_Expense_n25(this._uploadFile, this._downloadFile, result);
+                return from_candid_Expense_n30(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
             const result = await this.actor.getExpense(arg0);
-            return from_candid_Expense_n25(this._uploadFile, this._downloadFile, result);
+            return from_candid_Expense_n30(this._uploadFile, this._downloadFile, result);
         }
     }
     async getExpensesByPatient(arg0: bigint): Promise<Array<Expense>> {
         if (this.processError) {
             try {
                 const result = await this.actor.getExpensesByPatient(arg0);
-                return from_candid_vec_n31(this._uploadFile, this._downloadFile, result);
+                return from_candid_vec_n29(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
             const result = await this.actor.getExpensesByPatient(arg0);
-            return from_candid_vec_n31(this._uploadFile, this._downloadFile, result);
+            return from_candid_vec_n29(this._uploadFile, this._downloadFile, result);
         }
     }
     async getExpensesByPatientAndDateRange(arg0: bigint, arg1: bigint, arg2: bigint): Promise<Array<Expense>> {
         if (this.processError) {
             try {
                 const result = await this.actor.getExpensesByPatientAndDateRange(arg0, arg1, arg2);
-                return from_candid_vec_n31(this._uploadFile, this._downloadFile, result);
+                return from_candid_vec_n29(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
             const result = await this.actor.getExpensesByPatientAndDateRange(arg0, arg1, arg2);
-            return from_candid_vec_n31(this._uploadFile, this._downloadFile, result);
+            return from_candid_vec_n29(this._uploadFile, this._downloadFile, result);
         }
     }
     async getMedicalHistoriesByPatient(arg0: bigint): Promise<Array<MedicalHistory>> {
@@ -533,42 +705,56 @@ export class Backend implements backendInterface {
         if (this.processError) {
             try {
                 const result = await this.actor.getMedication(arg0);
-                return from_candid_Medication_n32(this._uploadFile, this._downloadFile, result);
+                return from_candid_Medication_n37(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
             const result = await this.actor.getMedication(arg0);
-            return from_candid_Medication_n32(this._uploadFile, this._downloadFile, result);
+            return from_candid_Medication_n37(this._uploadFile, this._downloadFile, result);
         }
     }
     async getMedicationsByPatient(arg0: bigint): Promise<Array<Medication>> {
         if (this.processError) {
             try {
                 const result = await this.actor.getMedicationsByPatient(arg0);
-                return from_candid_vec_n35(this._uploadFile, this._downloadFile, result);
+                return from_candid_vec_n36(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
             const result = await this.actor.getMedicationsByPatient(arg0);
-            return from_candid_vec_n35(this._uploadFile, this._downloadFile, result);
+            return from_candid_vec_n36(this._uploadFile, this._downloadFile, result);
+        }
+    }
+    async getMyPatients(): Promise<Array<PatientResponse>> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.getMyPatients();
+                return from_candid_vec_n47(this._uploadFile, this._downloadFile, result);
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.getMyPatients();
+            return from_candid_vec_n47(this._uploadFile, this._downloadFile, result);
         }
     }
     async getPatient(arg0: bigint): Promise<PatientResponse> {
         if (this.processError) {
             try {
                 const result = await this.actor.getPatient(arg0);
-                return from_candid_PatientResponse_n20(this._uploadFile, this._downloadFile, result);
+                return from_candid_PatientResponse_n48(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
             const result = await this.actor.getPatient(arg0);
-            return from_candid_PatientResponse_n20(this._uploadFile, this._downloadFile, result);
+            return from_candid_PatientResponse_n48(this._uploadFile, this._downloadFile, result);
         }
     }
     async getSettings(): Promise<Settings> {
@@ -585,59 +771,129 @@ export class Backend implements backendInterface {
             return result;
         }
     }
-    async getVitalSign(arg0: bigint): Promise<VitalSign> {
+    async getStatusPostsByPatient(arg0: bigint): Promise<Array<StatusPost>> {
         if (this.processError) {
             try {
-                const result = await this.actor.getVitalSign(arg0);
-                return from_candid_VitalSign_n36(this._uploadFile, this._downloadFile, result);
-            } catch (e) {
-                this.processError(e);
-                throw new Error("unreachable");
-            }
-        } else {
-            const result = await this.actor.getVitalSign(arg0);
-            return from_candid_VitalSign_n36(this._uploadFile, this._downloadFile, result);
-        }
-    }
-    async getVitalSignsByPatient(arg0: bigint): Promise<Array<VitalSign>> {
-        if (this.processError) {
-            try {
-                const result = await this.actor.getVitalSignsByPatient(arg0);
-                return from_candid_vec_n41(this._uploadFile, this._downloadFile, result);
-            } catch (e) {
-                this.processError(e);
-                throw new Error("unreachable");
-            }
-        } else {
-            const result = await this.actor.getVitalSignsByPatient(arg0);
-            return from_candid_vec_n41(this._uploadFile, this._downloadFile, result);
-        }
-    }
-    async getVitalSignsByPatientAndDateRange(arg0: bigint, arg1: bigint, arg2: bigint): Promise<Array<VitalSign>> {
-        if (this.processError) {
-            try {
-                const result = await this.actor.getVitalSignsByPatientAndDateRange(arg0, arg1, arg2);
-                return from_candid_vec_n41(this._uploadFile, this._downloadFile, result);
-            } catch (e) {
-                this.processError(e);
-                throw new Error("unreachable");
-            }
-        } else {
-            const result = await this.actor.getVitalSignsByPatientAndDateRange(arg0, arg1, arg2);
-            return from_candid_vec_n41(this._uploadFile, this._downloadFile, result);
-        }
-    }
-    async updateExpense(arg0: bigint, arg1: bigint, arg2: bigint, arg3: ExpenseCategory, arg4: string, arg5: number, arg6: PaymentMethod): Promise<void> {
-        if (this.processError) {
-            try {
-                const result = await this.actor.updateExpense(arg0, arg1, arg2, to_candid_ExpenseCategory_n8(this._uploadFile, this._downloadFile, arg3), arg4, arg5, to_candid_PaymentMethod_n10(this._uploadFile, this._downloadFile, arg6));
+                const result = await this.actor.getStatusPostsByPatient(arg0);
                 return result;
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
-            const result = await this.actor.updateExpense(arg0, arg1, arg2, to_candid_ExpenseCategory_n8(this._uploadFile, this._downloadFile, arg3), arg4, arg5, to_candid_PaymentMethod_n10(this._uploadFile, this._downloadFile, arg6));
+            const result = await this.actor.getStatusPostsByPatient(arg0);
+            return result;
+        }
+    }
+    async getUserProfile(arg0: Principal): Promise<UserProfile | null> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.getUserProfile(arg0);
+                return from_candid_opt_n50(this._uploadFile, this._downloadFile, result);
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.getUserProfile(arg0);
+            return from_candid_opt_n50(this._uploadFile, this._downloadFile, result);
+        }
+    }
+    async getVitalSign(arg0: bigint): Promise<VitalSign> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.getVitalSign(arg0);
+                return from_candid_VitalSign_n24(this._uploadFile, this._downloadFile, result);
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.getVitalSign(arg0);
+            return from_candid_VitalSign_n24(this._uploadFile, this._downloadFile, result);
+        }
+    }
+    async getVitalSignsByPatient(arg0: bigint): Promise<Array<VitalSign>> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.getVitalSignsByPatient(arg0);
+                return from_candid_vec_n23(this._uploadFile, this._downloadFile, result);
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.getVitalSignsByPatient(arg0);
+            return from_candid_vec_n23(this._uploadFile, this._downloadFile, result);
+        }
+    }
+    async getVitalSignsByPatientAndDateRange(arg0: bigint, arg1: bigint, arg2: bigint): Promise<Array<VitalSign>> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.getVitalSignsByPatientAndDateRange(arg0, arg1, arg2);
+                return from_candid_vec_n23(this._uploadFile, this._downloadFile, result);
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.getVitalSignsByPatientAndDateRange(arg0, arg1, arg2);
+            return from_candid_vec_n23(this._uploadFile, this._downloadFile, result);
+        }
+    }
+    async importData(arg0: AppData): Promise<void> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.importData(await to_candid_AppData_n53(this._uploadFile, this._downloadFile, arg0));
+                return result;
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.importData(await to_candid_AppData_n53(this._uploadFile, this._downloadFile, arg0));
+            return result;
+        }
+    }
+    async isCallerAdmin(): Promise<boolean> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.isCallerAdmin();
+                return result;
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.isCallerAdmin();
+            return result;
+        }
+    }
+    async saveCallerUserProfile(arg0: UserProfile): Promise<void> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.saveCallerUserProfile(arg0);
+                return result;
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.saveCallerUserProfile(arg0);
+            return result;
+        }
+    }
+    async updateExpense(arg0: bigint, arg1: bigint, arg2: bigint, arg3: ExpenseCategory, arg4: string, arg5: number, arg6: PaymentMethod): Promise<void> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.updateExpense(arg0, arg1, arg2, to_candid_ExpenseCategory_n10(this._uploadFile, this._downloadFile, arg3), arg4, arg5, to_candid_PaymentMethod_n12(this._uploadFile, this._downloadFile, arg6));
+                return result;
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.updateExpense(arg0, arg1, arg2, to_candid_ExpenseCategory_n10(this._uploadFile, this._downloadFile, arg3), arg4, arg5, to_candid_PaymentMethod_n12(this._uploadFile, this._downloadFile, arg6));
             return result;
         }
     }
@@ -658,28 +914,28 @@ export class Backend implements backendInterface {
     async updateMedication(arg0: bigint, arg1: bigint, arg2: string, arg3: string, arg4: string, arg5: Array<string>, arg6: bigint, arg7: bigint | null, arg8: Array<string>, arg9: string): Promise<void> {
         if (this.processError) {
             try {
-                const result = await this.actor.updateMedication(arg0, arg1, arg2, arg3, arg4, arg5, arg6, to_candid_opt_n12(this._uploadFile, this._downloadFile, arg7), arg8, arg9);
+                const result = await this.actor.updateMedication(arg0, arg1, arg2, arg3, arg4, arg5, arg6, to_candid_opt_n14(this._uploadFile, this._downloadFile, arg7), arg8, arg9);
                 return result;
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
-            const result = await this.actor.updateMedication(arg0, arg1, arg2, arg3, arg4, arg5, arg6, to_candid_opt_n12(this._uploadFile, this._downloadFile, arg7), arg8, arg9);
+            const result = await this.actor.updateMedication(arg0, arg1, arg2, arg3, arg4, arg5, arg6, to_candid_opt_n14(this._uploadFile, this._downloadFile, arg7), arg8, arg9);
             return result;
         }
     }
     async updatePatient(arg0: bigint, arg1: string, arg2: bigint, arg3: Gender, arg4: number, arg5: number, arg6: string, arg7: string, arg8: string, arg9: string, arg10: ExternalBlob): Promise<void> {
         if (this.processError) {
             try {
-                const result = await this.actor.updatePatient(arg0, arg1, arg2, to_candid_Gender_n13(this._uploadFile, this._downloadFile, arg3), arg4, arg5, arg6, arg7, arg8, arg9, await to_candid_ExternalBlob_n15(this._uploadFile, this._downloadFile, arg10));
+                const result = await this.actor.updatePatient(arg0, arg1, arg2, to_candid_Gender_n15(this._uploadFile, this._downloadFile, arg3), arg4, arg5, arg6, arg7, arg8, arg9, await to_candid_ExternalBlob_n17(this._uploadFile, this._downloadFile, arg10));
                 return result;
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
-            const result = await this.actor.updatePatient(arg0, arg1, arg2, to_candid_Gender_n13(this._uploadFile, this._downloadFile, arg3), arg4, arg5, arg6, arg7, arg8, arg9, await to_candid_ExternalBlob_n15(this._uploadFile, this._downloadFile, arg10));
+            const result = await this.actor.updatePatient(arg0, arg1, arg2, to_candid_Gender_n15(this._uploadFile, this._downloadFile, arg3), arg4, arg5, arg6, arg7, arg8, arg9, await to_candid_ExternalBlob_n17(this._uploadFile, this._downloadFile, arg10));
             return result;
         }
     }
@@ -700,52 +956,67 @@ export class Backend implements backendInterface {
     async updateVitalSign(arg0: bigint, arg1: bigint, arg2: bigint, arg3: bigint, arg4: bigint, arg5: number, arg6: BloodSugarUnit, arg7: string | null): Promise<void> {
         if (this.processError) {
             try {
-                const result = await this.actor.updateVitalSign(arg0, arg1, arg2, arg3, arg4, arg5, to_candid_BloodSugarUnit_n16(this._uploadFile, this._downloadFile, arg6), to_candid_opt_n18(this._uploadFile, this._downloadFile, arg7));
+                const result = await this.actor.updateVitalSign(arg0, arg1, arg2, arg3, arg4, arg5, to_candid_BloodSugarUnit_n18(this._uploadFile, this._downloadFile, arg6), to_candid_opt_n20(this._uploadFile, this._downloadFile, arg7));
                 return result;
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
-            const result = await this.actor.updateVitalSign(arg0, arg1, arg2, arg3, arg4, arg5, to_candid_BloodSugarUnit_n16(this._uploadFile, this._downloadFile, arg6), to_candid_opt_n18(this._uploadFile, this._downloadFile, arg7));
+            const result = await this.actor.updateVitalSign(arg0, arg1, arg2, arg3, arg4, arg5, to_candid_BloodSugarUnit_n18(this._uploadFile, this._downloadFile, arg6), to_candid_opt_n20(this._uploadFile, this._downloadFile, arg7));
             return result;
         }
     }
 }
-function from_candid_BloodSugarUnit_n38(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _BloodSugarUnit): BloodSugarUnit {
-    return from_candid_variant_n39(_uploadFile, _downloadFile, value);
+async function from_candid_AppData_n21(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _AppData): Promise<AppData> {
+    return await from_candid_record_n22(_uploadFile, _downloadFile, value);
 }
-function from_candid_ExpenseCategory_n29(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _ExpenseCategory): ExpenseCategory {
-    return from_candid_variant_n30(_uploadFile, _downloadFile, value);
+function from_candid_BloodSugarUnit_n26(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _BloodSugarUnit): BloodSugarUnit {
+    return from_candid_variant_n27(_uploadFile, _downloadFile, value);
 }
-function from_candid_Expense_n25(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _Expense): Expense {
-    return from_candid_record_n26(_uploadFile, _downloadFile, value);
+function from_candid_ExpenseCategory_n34(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _ExpenseCategory): ExpenseCategory {
+    return from_candid_variant_n35(_uploadFile, _downloadFile, value);
 }
-async function from_candid_ExternalBlob_n22(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _ExternalBlob): Promise<ExternalBlob> {
+function from_candid_Expense_n30(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _Expense): Expense {
+    return from_candid_record_n31(_uploadFile, _downloadFile, value);
+}
+async function from_candid_ExternalBlob_n44(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _ExternalBlob): Promise<ExternalBlob> {
     return await _downloadFile(value);
 }
-function from_candid_Gender_n23(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _Gender): Gender {
-    return from_candid_variant_n24(_uploadFile, _downloadFile, value);
+function from_candid_Gender_n45(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _Gender): Gender {
+    return from_candid_variant_n46(_uploadFile, _downloadFile, value);
 }
-function from_candid_Medication_n32(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _Medication): Medication {
-    return from_candid_record_n33(_uploadFile, _downloadFile, value);
+function from_candid_Medication_n37(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _Medication): Medication {
+    return from_candid_record_n38(_uploadFile, _downloadFile, value);
 }
-async function from_candid_PatientResponse_n20(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _PatientResponse): Promise<PatientResponse> {
-    return await from_candid_record_n21(_uploadFile, _downloadFile, value);
+async function from_candid_PatientResponse_n48(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _PatientResponse): Promise<PatientResponse> {
+    return await from_candid_record_n49(_uploadFile, _downloadFile, value);
 }
-function from_candid_PaymentMethod_n27(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _PaymentMethod): PaymentMethod {
-    return from_candid_variant_n28(_uploadFile, _downloadFile, value);
+async function from_candid_Patient_n41(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _Patient): Promise<Patient> {
+    return await from_candid_record_n42(_uploadFile, _downloadFile, value);
 }
-function from_candid_VitalSign_n36(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _VitalSign): VitalSign {
-    return from_candid_record_n37(_uploadFile, _downloadFile, value);
+function from_candid_PaymentMethod_n32(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _PaymentMethod): PaymentMethod {
+    return from_candid_variant_n33(_uploadFile, _downloadFile, value);
+}
+function from_candid_UserRole_n51(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _UserRole): UserRole {
+    return from_candid_variant_n52(_uploadFile, _downloadFile, value);
+}
+function from_candid_VitalSign_n24(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _VitalSign): VitalSign {
+    return from_candid_record_n25(_uploadFile, _downloadFile, value);
 }
 function from_candid__CaffeineStorageRefillResult_n4(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: __CaffeineStorageRefillResult): _CaffeineStorageRefillResult {
     return from_candid_record_n5(_uploadFile, _downloadFile, value);
 }
-function from_candid_opt_n34(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: [] | [bigint]): bigint | null {
+function from_candid_opt_n28(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: [] | [string]): string | null {
     return value.length === 0 ? null : value[0];
 }
-function from_candid_opt_n40(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: [] | [string]): string | null {
+function from_candid_opt_n39(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: [] | [bigint]): bigint | null {
+    return value.length === 0 ? null : value[0];
+}
+function from_candid_opt_n43(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: [] | [Principal]): Principal | null {
+    return value.length === 0 ? null : value[0];
+}
+function from_candid_opt_n50(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: [] | [_UserProfile]): UserProfile | null {
     return value.length === 0 ? null : value[0];
 }
 function from_candid_opt_n6(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: [] | [boolean]): boolean | null {
@@ -754,7 +1025,187 @@ function from_candid_opt_n6(_uploadFile: (file: ExternalBlob) => Promise<Uint8Ar
 function from_candid_opt_n7(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: [] | [bigint]): bigint | null {
     return value.length === 0 ? null : value[0];
 }
-async function from_candid_record_n21(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+async function from_candid_record_n22(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+    vitalSigns: Array<_VitalSign>;
+    nextVitalSignId: bigint;
+    statusPosts: Array<_StatusPost>;
+    expenses: Array<_Expense>;
+    nextPatientId: bigint;
+    nextExpenseId: bigint;
+    nextStatusPostId: bigint;
+    nextMedicationId: bigint;
+    medications: Array<_Medication>;
+    settings: _Settings;
+    medicalHistories: Array<_MedicalHistory>;
+    nextMedicalHistoryId: bigint;
+    patients: Array<_Patient>;
+}): Promise<{
+    vitalSigns: Array<VitalSign>;
+    nextVitalSignId: bigint;
+    statusPosts: Array<StatusPost>;
+    expenses: Array<Expense>;
+    nextPatientId: bigint;
+    nextExpenseId: bigint;
+    nextStatusPostId: bigint;
+    nextMedicationId: bigint;
+    medications: Array<Medication>;
+    settings: Settings;
+    medicalHistories: Array<MedicalHistory>;
+    nextMedicalHistoryId: bigint;
+    patients: Array<Patient>;
+}> {
+    return {
+        vitalSigns: from_candid_vec_n23(_uploadFile, _downloadFile, value.vitalSigns),
+        nextVitalSignId: value.nextVitalSignId,
+        statusPosts: value.statusPosts,
+        expenses: from_candid_vec_n29(_uploadFile, _downloadFile, value.expenses),
+        nextPatientId: value.nextPatientId,
+        nextExpenseId: value.nextExpenseId,
+        nextStatusPostId: value.nextStatusPostId,
+        nextMedicationId: value.nextMedicationId,
+        medications: from_candid_vec_n36(_uploadFile, _downloadFile, value.medications),
+        settings: value.settings,
+        medicalHistories: value.medicalHistories,
+        nextMedicalHistoryId: value.nextMedicalHistoryId,
+        patients: await from_candid_vec_n40(_uploadFile, _downloadFile, value.patients)
+    };
+}
+function from_candid_record_n25(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+    id: bigint;
+    bpSystolic: bigint;
+    patientId: bigint;
+    bloodSugarUnit: _BloodSugarUnit;
+    bloodSugar: number;
+    notes: [] | [string];
+    bpDiastolic: bigint;
+    dateTime: bigint;
+}): {
+    id: bigint;
+    bpSystolic: bigint;
+    patientId: bigint;
+    bloodSugarUnit: BloodSugarUnit;
+    bloodSugar: number;
+    notes?: string;
+    bpDiastolic: bigint;
+    dateTime: bigint;
+} {
+    return {
+        id: value.id,
+        bpSystolic: value.bpSystolic,
+        patientId: value.patientId,
+        bloodSugarUnit: from_candid_BloodSugarUnit_n26(_uploadFile, _downloadFile, value.bloodSugarUnit),
+        bloodSugar: value.bloodSugar,
+        notes: record_opt_to_undefined(from_candid_opt_n28(_uploadFile, _downloadFile, value.notes)),
+        bpDiastolic: value.bpDiastolic,
+        dateTime: value.dateTime
+    };
+}
+function from_candid_record_n31(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+    id: bigint;
+    paymentMethod: _PaymentMethod;
+    patientId: bigint;
+    date: bigint;
+    description: string;
+    category: _ExpenseCategory;
+    amount: number;
+}): {
+    id: bigint;
+    paymentMethod: PaymentMethod;
+    patientId: bigint;
+    date: bigint;
+    description: string;
+    category: ExpenseCategory;
+    amount: number;
+} {
+    return {
+        id: value.id,
+        paymentMethod: from_candid_PaymentMethod_n32(_uploadFile, _downloadFile, value.paymentMethod),
+        patientId: value.patientId,
+        date: value.date,
+        description: value.description,
+        category: from_candid_ExpenseCategory_n34(_uploadFile, _downloadFile, value.category),
+        amount: value.amount
+    };
+}
+function from_candid_record_n38(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+    id: bigint;
+    timing: Array<string>;
+    endDate: [] | [bigint];
+    dosage: string;
+    patientId: bigint;
+    daysOfWeek: Array<string>;
+    notes: string;
+    frequency: string;
+    startDate: bigint;
+    medicineName: string;
+}): {
+    id: bigint;
+    timing: Array<string>;
+    endDate?: bigint;
+    dosage: string;
+    patientId: bigint;
+    daysOfWeek: Array<string>;
+    notes: string;
+    frequency: string;
+    startDate: bigint;
+    medicineName: string;
+} {
+    return {
+        id: value.id,
+        timing: value.timing,
+        endDate: record_opt_to_undefined(from_candid_opt_n39(_uploadFile, _downloadFile, value.endDate)),
+        dosage: value.dosage,
+        patientId: value.patientId,
+        daysOfWeek: value.daysOfWeek,
+        notes: value.notes,
+        frequency: value.frequency,
+        startDate: value.startDate,
+        medicineName: value.medicineName
+    };
+}
+async function from_candid_record_n42(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+    id: bigint;
+    weight: number;
+    height: number;
+    owner: [] | [Principal];
+    dateOfBirth: bigint;
+    name: string;
+    emergencyContact: string;
+    photoUrl: _ExternalBlob;
+    bloodGroup: string;
+    address: string;
+    gender: _Gender;
+    contactNumber: string;
+}): Promise<{
+    id: bigint;
+    weight: number;
+    height: number;
+    owner?: Principal;
+    dateOfBirth: bigint;
+    name: string;
+    emergencyContact: string;
+    photoUrl: ExternalBlob;
+    bloodGroup: string;
+    address: string;
+    gender: Gender;
+    contactNumber: string;
+}> {
+    return {
+        id: value.id,
+        weight: value.weight,
+        height: value.height,
+        owner: record_opt_to_undefined(from_candid_opt_n43(_uploadFile, _downloadFile, value.owner)),
+        dateOfBirth: value.dateOfBirth,
+        name: value.name,
+        emergencyContact: value.emergencyContact,
+        photoUrl: await from_candid_ExternalBlob_n44(_uploadFile, _downloadFile, value.photoUrl),
+        bloodGroup: value.bloodGroup,
+        address: value.address,
+        gender: from_candid_Gender_n45(_uploadFile, _downloadFile, value.gender),
+        contactNumber: value.contactNumber
+    };
+}
+async function from_candid_record_n49(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
     id: bigint;
     age: bigint;
     bmi: number;
@@ -792,104 +1243,11 @@ async function from_candid_record_n21(_uploadFile: (file: ExternalBlob) => Promi
         dateOfBirth: value.dateOfBirth,
         name: value.name,
         emergencyContact: value.emergencyContact,
-        photoUrl: await from_candid_ExternalBlob_n22(_uploadFile, _downloadFile, value.photoUrl),
+        photoUrl: await from_candid_ExternalBlob_n44(_uploadFile, _downloadFile, value.photoUrl),
         bloodGroup: value.bloodGroup,
         address: value.address,
-        gender: from_candid_Gender_n23(_uploadFile, _downloadFile, value.gender),
+        gender: from_candid_Gender_n45(_uploadFile, _downloadFile, value.gender),
         contactNumber: value.contactNumber
-    };
-}
-function from_candid_record_n26(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
-    id: bigint;
-    paymentMethod: _PaymentMethod;
-    patientId: bigint;
-    date: bigint;
-    description: string;
-    category: _ExpenseCategory;
-    amount: number;
-}): {
-    id: bigint;
-    paymentMethod: PaymentMethod;
-    patientId: bigint;
-    date: bigint;
-    description: string;
-    category: ExpenseCategory;
-    amount: number;
-} {
-    return {
-        id: value.id,
-        paymentMethod: from_candid_PaymentMethod_n27(_uploadFile, _downloadFile, value.paymentMethod),
-        patientId: value.patientId,
-        date: value.date,
-        description: value.description,
-        category: from_candid_ExpenseCategory_n29(_uploadFile, _downloadFile, value.category),
-        amount: value.amount
-    };
-}
-function from_candid_record_n33(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
-    id: bigint;
-    timing: Array<string>;
-    endDate: [] | [bigint];
-    dosage: string;
-    patientId: bigint;
-    daysOfWeek: Array<string>;
-    notes: string;
-    frequency: string;
-    startDate: bigint;
-    medicineName: string;
-}): {
-    id: bigint;
-    timing: Array<string>;
-    endDate?: bigint;
-    dosage: string;
-    patientId: bigint;
-    daysOfWeek: Array<string>;
-    notes: string;
-    frequency: string;
-    startDate: bigint;
-    medicineName: string;
-} {
-    return {
-        id: value.id,
-        timing: value.timing,
-        endDate: record_opt_to_undefined(from_candid_opt_n34(_uploadFile, _downloadFile, value.endDate)),
-        dosage: value.dosage,
-        patientId: value.patientId,
-        daysOfWeek: value.daysOfWeek,
-        notes: value.notes,
-        frequency: value.frequency,
-        startDate: value.startDate,
-        medicineName: value.medicineName
-    };
-}
-function from_candid_record_n37(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
-    id: bigint;
-    bpSystolic: bigint;
-    patientId: bigint;
-    bloodSugarUnit: _BloodSugarUnit;
-    bloodSugar: number;
-    notes: [] | [string];
-    bpDiastolic: bigint;
-    dateTime: bigint;
-}): {
-    id: bigint;
-    bpSystolic: bigint;
-    patientId: bigint;
-    bloodSugarUnit: BloodSugarUnit;
-    bloodSugar: number;
-    notes?: string;
-    bpDiastolic: bigint;
-    dateTime: bigint;
-} {
-    return {
-        id: value.id,
-        bpSystolic: value.bpSystolic,
-        patientId: value.patientId,
-        bloodSugarUnit: from_candid_BloodSugarUnit_n38(_uploadFile, _downloadFile, value.bloodSugarUnit),
-        bloodSugar: value.bloodSugar,
-        notes: record_opt_to_undefined(from_candid_opt_n40(_uploadFile, _downloadFile, value.notes)),
-        bpDiastolic: value.bpDiastolic,
-        dateTime: value.dateTime
     };
 }
 function from_candid_record_n5(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
@@ -904,16 +1262,14 @@ function from_candid_record_n5(_uploadFile: (file: ExternalBlob) => Promise<Uint
         topped_up_amount: record_opt_to_undefined(from_candid_opt_n7(_uploadFile, _downloadFile, value.topped_up_amount))
     };
 }
-function from_candid_variant_n24(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
-    other: null;
+function from_candid_variant_n27(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+    mg_dL: null;
 } | {
-    female: null;
-} | {
-    male: null;
-}): Gender {
-    return "other" in value ? Gender.other : "female" in value ? Gender.female : "male" in value ? Gender.male : value;
+    mmol_L: null;
+}): BloodSugarUnit {
+    return "mg_dL" in value ? BloodSugarUnit.mg_dL : "mmol_L" in value ? BloodSugarUnit.mmol_L : value;
 }
-function from_candid_variant_n28(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+function from_candid_variant_n33(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
     card: null;
 } | {
     cash: null;
@@ -922,7 +1278,7 @@ function from_candid_variant_n28(_uploadFile: (file: ExternalBlob) => Promise<Ui
 }): PaymentMethod {
     return "card" in value ? PaymentMethod.card : "cash" in value ? PaymentMethod.cash : "insurance" in value ? PaymentMethod.insurance : value;
 }
-function from_candid_variant_n30(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+function from_candid_variant_n35(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
     tests: null;
 } | {
     hospitalization: null;
@@ -935,39 +1291,71 @@ function from_candid_variant_n30(_uploadFile: (file: ExternalBlob) => Promise<Ui
 }): ExpenseCategory {
     return "tests" in value ? ExpenseCategory.tests : "hospitalization" in value ? ExpenseCategory.hospitalization : "other" in value ? ExpenseCategory.other : "medication" in value ? ExpenseCategory.medication : "consultation" in value ? ExpenseCategory.consultation : value;
 }
-function from_candid_variant_n39(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
-    mg_dL: null;
+function from_candid_variant_n46(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+    other: null;
 } | {
-    mmol_L: null;
-}): BloodSugarUnit {
-    return "mg_dL" in value ? BloodSugarUnit.mg_dL : "mmol_L" in value ? BloodSugarUnit.mmol_L : value;
+    female: null;
+} | {
+    male: null;
+}): Gender {
+    return "other" in value ? Gender.other : "female" in value ? Gender.female : "male" in value ? Gender.male : value;
 }
-async function from_candid_vec_n19(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<_PatientResponse>): Promise<Array<PatientResponse>> {
-    return await Promise.all(value.map(async (x)=>await from_candid_PatientResponse_n20(_uploadFile, _downloadFile, x)));
+function from_candid_variant_n52(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+    admin: null;
+} | {
+    user: null;
+} | {
+    guest: null;
+}): UserRole {
+    return "admin" in value ? UserRole.admin : "user" in value ? UserRole.user : "guest" in value ? UserRole.guest : value;
 }
-function from_candid_vec_n31(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<_Expense>): Array<Expense> {
-    return value.map((x)=>from_candid_Expense_n25(_uploadFile, _downloadFile, x));
+function from_candid_vec_n23(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<_VitalSign>): Array<VitalSign> {
+    return value.map((x)=>from_candid_VitalSign_n24(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n35(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<_Medication>): Array<Medication> {
-    return value.map((x)=>from_candid_Medication_n32(_uploadFile, _downloadFile, x));
+function from_candid_vec_n29(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<_Expense>): Array<Expense> {
+    return value.map((x)=>from_candid_Expense_n30(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n41(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<_VitalSign>): Array<VitalSign> {
-    return value.map((x)=>from_candid_VitalSign_n36(_uploadFile, _downloadFile, x));
+function from_candid_vec_n36(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<_Medication>): Array<Medication> {
+    return value.map((x)=>from_candid_Medication_n37(_uploadFile, _downloadFile, x));
 }
-function to_candid_BloodSugarUnit_n16(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: BloodSugarUnit): _BloodSugarUnit {
-    return to_candid_variant_n17(_uploadFile, _downloadFile, value);
+async function from_candid_vec_n40(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<_Patient>): Promise<Array<Patient>> {
+    return await Promise.all(value.map(async (x)=>await from_candid_Patient_n41(_uploadFile, _downloadFile, x)));
 }
-function to_candid_ExpenseCategory_n8(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: ExpenseCategory): _ExpenseCategory {
-    return to_candid_variant_n9(_uploadFile, _downloadFile, value);
+async function from_candid_vec_n47(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<_PatientResponse>): Promise<Array<PatientResponse>> {
+    return await Promise.all(value.map(async (x)=>await from_candid_PatientResponse_n48(_uploadFile, _downloadFile, x)));
 }
-async function to_candid_ExternalBlob_n15(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: ExternalBlob): Promise<_ExternalBlob> {
+async function to_candid_AppData_n53(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: AppData): Promise<_AppData> {
+    return await to_candid_record_n54(_uploadFile, _downloadFile, value);
+}
+function to_candid_BloodSugarUnit_n18(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: BloodSugarUnit): _BloodSugarUnit {
+    return to_candid_variant_n19(_uploadFile, _downloadFile, value);
+}
+function to_candid_ExpenseCategory_n10(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: ExpenseCategory): _ExpenseCategory {
+    return to_candid_variant_n11(_uploadFile, _downloadFile, value);
+}
+function to_candid_Expense_n59(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Expense): _Expense {
+    return to_candid_record_n60(_uploadFile, _downloadFile, value);
+}
+async function to_candid_ExternalBlob_n17(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: ExternalBlob): Promise<_ExternalBlob> {
     return await _uploadFile(value);
 }
-function to_candid_Gender_n13(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Gender): _Gender {
-    return to_candid_variant_n14(_uploadFile, _downloadFile, value);
+function to_candid_Gender_n15(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Gender): _Gender {
+    return to_candid_variant_n16(_uploadFile, _downloadFile, value);
 }
-function to_candid_PaymentMethod_n10(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: PaymentMethod): _PaymentMethod {
-    return to_candid_variant_n11(_uploadFile, _downloadFile, value);
+function to_candid_Medication_n62(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Medication): _Medication {
+    return to_candid_record_n63(_uploadFile, _downloadFile, value);
+}
+async function to_candid_Patient_n65(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Patient): Promise<_Patient> {
+    return await to_candid_record_n66(_uploadFile, _downloadFile, value);
+}
+function to_candid_PaymentMethod_n12(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: PaymentMethod): _PaymentMethod {
+    return to_candid_variant_n13(_uploadFile, _downloadFile, value);
+}
+function to_candid_UserRole_n8(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: UserRole): _UserRole {
+    return to_candid_variant_n9(_uploadFile, _downloadFile, value);
+}
+function to_candid_VitalSign_n56(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: VitalSign): _VitalSign {
+    return to_candid_record_n57(_uploadFile, _downloadFile, value);
 }
 function to_candid__CaffeineStorageRefillInformation_n2(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _CaffeineStorageRefillInformation): __CaffeineStorageRefillInformation {
     return to_candid_record_n3(_uploadFile, _downloadFile, value);
@@ -975,10 +1363,10 @@ function to_candid__CaffeineStorageRefillInformation_n2(_uploadFile: (file: Exte
 function to_candid_opt_n1(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _CaffeineStorageRefillInformation | null): [] | [__CaffeineStorageRefillInformation] {
     return value === null ? candid_none() : candid_some(to_candid__CaffeineStorageRefillInformation_n2(_uploadFile, _downloadFile, value));
 }
-function to_candid_opt_n12(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: bigint | null): [] | [bigint] {
+function to_candid_opt_n14(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: bigint | null): [] | [bigint] {
     return value === null ? candid_none() : candid_some(value);
 }
-function to_candid_opt_n18(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: string | null): [] | [string] {
+function to_candid_opt_n20(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: string | null): [] | [string] {
     return value === null ? candid_none() : candid_some(value);
 }
 function to_candid_record_n3(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
@@ -990,48 +1378,187 @@ function to_candid_record_n3(_uploadFile: (file: ExternalBlob) => Promise<Uint8A
         proposed_top_up_amount: value.proposed_top_up_amount ? candid_some(value.proposed_top_up_amount) : candid_none()
     };
 }
-function to_candid_variant_n11(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: PaymentMethod): {
-    card: null;
-} | {
-    cash: null;
-} | {
-    insurance: null;
-} {
-    return value == PaymentMethod.card ? {
-        card: null
-    } : value == PaymentMethod.cash ? {
-        cash: null
-    } : value == PaymentMethod.insurance ? {
-        insurance: null
-    } : value;
+async function to_candid_record_n54(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+    vitalSigns: Array<VitalSign>;
+    nextVitalSignId: bigint;
+    statusPosts: Array<StatusPost>;
+    expenses: Array<Expense>;
+    nextPatientId: bigint;
+    nextExpenseId: bigint;
+    nextStatusPostId: bigint;
+    nextMedicationId: bigint;
+    medications: Array<Medication>;
+    settings: Settings;
+    medicalHistories: Array<MedicalHistory>;
+    nextMedicalHistoryId: bigint;
+    patients: Array<Patient>;
+}): Promise<{
+    vitalSigns: Array<_VitalSign>;
+    nextVitalSignId: bigint;
+    statusPosts: Array<_StatusPost>;
+    expenses: Array<_Expense>;
+    nextPatientId: bigint;
+    nextExpenseId: bigint;
+    nextStatusPostId: bigint;
+    nextMedicationId: bigint;
+    medications: Array<_Medication>;
+    settings: _Settings;
+    medicalHistories: Array<_MedicalHistory>;
+    nextMedicalHistoryId: bigint;
+    patients: Array<_Patient>;
+}> {
+    return {
+        vitalSigns: to_candid_vec_n55(_uploadFile, _downloadFile, value.vitalSigns),
+        nextVitalSignId: value.nextVitalSignId,
+        statusPosts: value.statusPosts,
+        expenses: to_candid_vec_n58(_uploadFile, _downloadFile, value.expenses),
+        nextPatientId: value.nextPatientId,
+        nextExpenseId: value.nextExpenseId,
+        nextStatusPostId: value.nextStatusPostId,
+        nextMedicationId: value.nextMedicationId,
+        medications: to_candid_vec_n61(_uploadFile, _downloadFile, value.medications),
+        settings: value.settings,
+        medicalHistories: value.medicalHistories,
+        nextMedicalHistoryId: value.nextMedicalHistoryId,
+        patients: await to_candid_vec_n64(_uploadFile, _downloadFile, value.patients)
+    };
 }
-function to_candid_variant_n14(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Gender): {
-    other: null;
-} | {
-    female: null;
-} | {
-    male: null;
+function to_candid_record_n57(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+    id: bigint;
+    bpSystolic: bigint;
+    patientId: bigint;
+    bloodSugarUnit: BloodSugarUnit;
+    bloodSugar: number;
+    notes?: string;
+    bpDiastolic: bigint;
+    dateTime: bigint;
+}): {
+    id: bigint;
+    bpSystolic: bigint;
+    patientId: bigint;
+    bloodSugarUnit: _BloodSugarUnit;
+    bloodSugar: number;
+    notes: [] | [string];
+    bpDiastolic: bigint;
+    dateTime: bigint;
 } {
-    return value == Gender.other ? {
-        other: null
-    } : value == Gender.female ? {
-        female: null
-    } : value == Gender.male ? {
-        male: null
-    } : value;
+    return {
+        id: value.id,
+        bpSystolic: value.bpSystolic,
+        patientId: value.patientId,
+        bloodSugarUnit: to_candid_BloodSugarUnit_n18(_uploadFile, _downloadFile, value.bloodSugarUnit),
+        bloodSugar: value.bloodSugar,
+        notes: value.notes ? candid_some(value.notes) : candid_none(),
+        bpDiastolic: value.bpDiastolic,
+        dateTime: value.dateTime
+    };
 }
-function to_candid_variant_n17(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: BloodSugarUnit): {
-    mg_dL: null;
-} | {
-    mmol_L: null;
+function to_candid_record_n60(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+    id: bigint;
+    paymentMethod: PaymentMethod;
+    patientId: bigint;
+    date: bigint;
+    description: string;
+    category: ExpenseCategory;
+    amount: number;
+}): {
+    id: bigint;
+    paymentMethod: _PaymentMethod;
+    patientId: bigint;
+    date: bigint;
+    description: string;
+    category: _ExpenseCategory;
+    amount: number;
 } {
-    return value == BloodSugarUnit.mg_dL ? {
-        mg_dL: null
-    } : value == BloodSugarUnit.mmol_L ? {
-        mmol_L: null
-    } : value;
+    return {
+        id: value.id,
+        paymentMethod: to_candid_PaymentMethod_n12(_uploadFile, _downloadFile, value.paymentMethod),
+        patientId: value.patientId,
+        date: value.date,
+        description: value.description,
+        category: to_candid_ExpenseCategory_n10(_uploadFile, _downloadFile, value.category),
+        amount: value.amount
+    };
 }
-function to_candid_variant_n9(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: ExpenseCategory): {
+function to_candid_record_n63(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+    id: bigint;
+    timing: Array<string>;
+    endDate?: bigint;
+    dosage: string;
+    patientId: bigint;
+    daysOfWeek: Array<string>;
+    notes: string;
+    frequency: string;
+    startDate: bigint;
+    medicineName: string;
+}): {
+    id: bigint;
+    timing: Array<string>;
+    endDate: [] | [bigint];
+    dosage: string;
+    patientId: bigint;
+    daysOfWeek: Array<string>;
+    notes: string;
+    frequency: string;
+    startDate: bigint;
+    medicineName: string;
+} {
+    return {
+        id: value.id,
+        timing: value.timing,
+        endDate: value.endDate ? candid_some(value.endDate) : candid_none(),
+        dosage: value.dosage,
+        patientId: value.patientId,
+        daysOfWeek: value.daysOfWeek,
+        notes: value.notes,
+        frequency: value.frequency,
+        startDate: value.startDate,
+        medicineName: value.medicineName
+    };
+}
+async function to_candid_record_n66(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+    id: bigint;
+    weight: number;
+    height: number;
+    owner?: Principal;
+    dateOfBirth: bigint;
+    name: string;
+    emergencyContact: string;
+    photoUrl: ExternalBlob;
+    bloodGroup: string;
+    address: string;
+    gender: Gender;
+    contactNumber: string;
+}): Promise<{
+    id: bigint;
+    weight: number;
+    height: number;
+    owner: [] | [Principal];
+    dateOfBirth: bigint;
+    name: string;
+    emergencyContact: string;
+    photoUrl: _ExternalBlob;
+    bloodGroup: string;
+    address: string;
+    gender: _Gender;
+    contactNumber: string;
+}> {
+    return {
+        id: value.id,
+        weight: value.weight,
+        height: value.height,
+        owner: value.owner ? candid_some(value.owner) : candid_none(),
+        dateOfBirth: value.dateOfBirth,
+        name: value.name,
+        emergencyContact: value.emergencyContact,
+        photoUrl: await to_candid_ExternalBlob_n17(_uploadFile, _downloadFile, value.photoUrl),
+        bloodGroup: value.bloodGroup,
+        address: value.address,
+        gender: to_candid_Gender_n15(_uploadFile, _downloadFile, value.gender),
+        contactNumber: value.contactNumber
+    };
+}
+function to_candid_variant_n11(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: ExpenseCategory): {
     tests: null;
 } | {
     hospitalization: null;
@@ -1053,6 +1580,74 @@ function to_candid_variant_n9(_uploadFile: (file: ExternalBlob) => Promise<Uint8
     } : value == ExpenseCategory.consultation ? {
         consultation: null
     } : value;
+}
+function to_candid_variant_n13(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: PaymentMethod): {
+    card: null;
+} | {
+    cash: null;
+} | {
+    insurance: null;
+} {
+    return value == PaymentMethod.card ? {
+        card: null
+    } : value == PaymentMethod.cash ? {
+        cash: null
+    } : value == PaymentMethod.insurance ? {
+        insurance: null
+    } : value;
+}
+function to_candid_variant_n16(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Gender): {
+    other: null;
+} | {
+    female: null;
+} | {
+    male: null;
+} {
+    return value == Gender.other ? {
+        other: null
+    } : value == Gender.female ? {
+        female: null
+    } : value == Gender.male ? {
+        male: null
+    } : value;
+}
+function to_candid_variant_n19(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: BloodSugarUnit): {
+    mg_dL: null;
+} | {
+    mmol_L: null;
+} {
+    return value == BloodSugarUnit.mg_dL ? {
+        mg_dL: null
+    } : value == BloodSugarUnit.mmol_L ? {
+        mmol_L: null
+    } : value;
+}
+function to_candid_variant_n9(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: UserRole): {
+    admin: null;
+} | {
+    user: null;
+} | {
+    guest: null;
+} {
+    return value == UserRole.admin ? {
+        admin: null
+    } : value == UserRole.user ? {
+        user: null
+    } : value == UserRole.guest ? {
+        guest: null
+    } : value;
+}
+function to_candid_vec_n55(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<VitalSign>): Array<_VitalSign> {
+    return value.map((x)=>to_candid_VitalSign_n56(_uploadFile, _downloadFile, x));
+}
+function to_candid_vec_n58(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<Expense>): Array<_Expense> {
+    return value.map((x)=>to_candid_Expense_n59(_uploadFile, _downloadFile, x));
+}
+function to_candid_vec_n61(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<Medication>): Array<_Medication> {
+    return value.map((x)=>to_candid_Medication_n62(_uploadFile, _downloadFile, x));
+}
+async function to_candid_vec_n64(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<Patient>): Promise<Array<_Patient>> {
+    return await Promise.all(value.map(async (x)=>await to_candid_Patient_n65(_uploadFile, _downloadFile, x)));
 }
 export interface CreateActorOptions {
     agent?: Agent;
